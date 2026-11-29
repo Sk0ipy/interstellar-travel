@@ -14,8 +14,7 @@ CREATE TABLE IF NOT EXISTS destinations (
     region TEXT NOT NULL,
     description TEXT NOT NULL,
     distance TEXT NOT NULL,
-    status TEXT NOT NULL,
-    beacon_signal TEXT
+    status TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS flights (
     id INTEGER PRIMARY KEY,
@@ -55,26 +54,31 @@ CREATE TABLE IF NOT EXISTS launches (
     launch_window TEXT NOT NULL,
     pad TEXT NOT NULL,
     status TEXT NOT NULL,
-    payload TEXT NOT NULL
+    payload TEXT NOT NULL,
+    auth_hash TEXT
+);
+CREATE TABLE IF NOT EXISTS db_access_codes (
+    id INTEGER PRIMARY KEY,
+    username TEXT UNIQUE NOT NULL,
+    code TEXT NOT NULL
 );
 """
 
 DESTINATIONS = [
     ("aurora", "Aurora Station", "Noordelijk halfrond",
-     "Hoofdstad van de planeet met sterrenhemelterrassen en de grootste markt.", "0,4 uur", "open", None),
+     "Hoofdstad van de planeet met sterrenhemelterrassen en de grootste markt.", "0,4 uur", "open"),
     ("halcyon", "Halcyon Dome", "Oostelijke vlakte",
-     "Rustige woonkoepel met kassen, parken en uitzicht op de kristalvelden.", "0,6 uur", "open", None),
+     "Rustige woonkoepel met kassen, parken en uitzicht op de kristalvelden.", "0,6 uur", "open"),
     ("vesper", "Vesper Ridge", "Westelijke bergrug",
-     "Observatorium en radiotelescopen, ideaal voor sterrenkijkers.", "0,9 uur", "open", None),
+     "Observatorium en radiotelescopen, ideaal voor sterrenkijkers.", "0,9 uur", "open"),
     ("lumen", "Lumen Colony", "Zuidelijk halfrond",
-     "Gloeiende ijsvelden en de beste uitzichten bij nacht.", "1,1 uur", "open", None),
+     "Gloeiende ijsvelden en de beste uitzichten bij nacht.", "1,1 uur", "open"),
     ("cobalt", "Cobalt Mines", "Achterzijde",
-     "Mijnbouwpost; alleen toegankelijk met rondleiding.", "1,5 uur", "open", None),
+     "Mijnbouwpost; alleen toegankelijk met rondleiding.", "1,5 uur", "open"),
     ("polaris", "Polaris Outpost", "Zuidpool",
-     "Tweede lanceerplek en vrachthaven voor lange routes.", "1,8 uur", "open", None),
+     "Tweede lanceerplek en vrachthaven voor lange routes.", "1,8 uur", "open"),
     ("kepra", "Kepra Relay", "Maan Kepra",
-     "Relaisstation op de maan. Tijdelijk gesloten voor passagiers.", "3,2 uur", "gesloten",
-     config.FLAG_HIDDEN),
+     "Relaisstation op de maan. Tijdelijk gesloten voor passagiers.", "3,2 uur", "gesloten"),
 ]
 
 FLIGHTS = [
@@ -95,11 +99,12 @@ OLD_BOOKINGS = [
 ]
 
 LAUNCHES = [
-    ("IT-01 Voyager", "Launch Base → Aurora Station", "dagelijks 08:00", "Pad A", "gepland", "Passagiers"),
-    ("IT-02 Halcyon", "Launch Base → Halcyon Dome", "dagelijks 11:30", "Pad A", "gepland", "Passagiers"),
-    ("IT-04 Polaris", "Launch Base → Polaris Outpost", "zaterdag 06:00", "Pad B", "gepland", "Vracht + passagiers"),
-    ("IT-999 Kepra", "Launch Base → Kepra Relay", "GECLASSIFICEERD", "Pad A (nacht)", "stil gepland",
-     f"Gesloten vracht. Missiecode: {config.FLAG_LAUNCH}"),
+    ("IT-01 Voyager", "Launch Base → Aurora Station", "dagelijks 08:00", "Pad A", "gepland", "Passagiers", None),
+    ("IT-02 Halcyon", "Launch Base → Halcyon Dome", "dagelijks 11:30", "Pad A", "gepland", "Passagiers", None),
+    ("IT-04 Polaris", "Launch Base → Polaris Outpost", "zaterdag 06:00", "Pad B", "gepland",
+     "Vracht + passagiers", None),
+    ("IT-999 Kepra", "Launch Base → Kepra Relay", "GECLASSIFICEERD", "Pad A (nacht)", "wacht op autorisatie",
+     f"Gesloten vracht. Toegang ontgrendeld: {config.FLAG_LAUNCH_ACCESS}", config.LAUNCH_CODE_HASH),
 ]
 
 
@@ -109,24 +114,36 @@ def connect():
     return conn
 
 
+def _migrate(conn):
+    """Voegt kolommen toe die in een eerdere versie van het schema nog niet bestonden."""
+    cols = [r["name"] for r in conn.execute("PRAGMA table_info(launches)").fetchall()]
+    if "auth_hash" not in cols:
+        conn.execute("ALTER TABLE launches ADD COLUMN auth_hash TEXT")
+
+
 def init_db():
     conn = connect()
     conn.executescript(SCHEMA)
+    _migrate(conn)
     if conn.execute("SELECT COUNT(*) FROM administrators").fetchone()[0] == 0:
         conn.execute("INSERT INTO administrators (username, password) VALUES (?, ?)",
                      (config.ADMIN_USER, config.ADMIN_PASSWORD))
+    if conn.execute("SELECT COUNT(*) FROM db_access_codes").fetchone()[0] == 0:
+        conn.execute("INSERT INTO db_access_codes (username, code) VALUES (?, ?)",
+                     (config.ADMIN_USER, config.DB_ACCESS_CODE))
     if conn.execute("SELECT COUNT(*) FROM destinations").fetchone()[0] == 0:
         conn.executemany(
-            "INSERT INTO destinations (slug, name, region, description, distance, status, beacon_signal)"
-            " VALUES (?,?,?,?,?,?,?)", DESTINATIONS)
+            "INSERT INTO destinations (slug, name, region, description, distance, status)"
+            " VALUES (?,?,?,?,?,?)", DESTINATIONS)
         conn.executemany(
             "INSERT INTO flights (code, destination, departs, duration, price, seats, kind, bookable)"
             " VALUES (?,?,?,?,?,?,?,?)", FLIGHTS)
         conn.executemany(
             "INSERT INTO old_bookings (reference, passenger, flight_code, status) VALUES (?,?,?,?)",
             OLD_BOOKINGS)
+    if conn.execute("SELECT COUNT(*) FROM launches").fetchone()[0] == 0:
         conn.executemany(
-            "INSERT INTO launches (rocket, route, launch_window, pad, status, payload) VALUES (?,?,?,?,?,?)",
-            LAUNCHES)
+            "INSERT INTO launches (rocket, route, launch_window, pad, status, payload, auth_hash)"
+            " VALUES (?,?,?,?,?,?,?)", LAUNCHES)
     conn.commit()
     conn.close()

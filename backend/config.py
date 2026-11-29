@@ -3,26 +3,39 @@
 Alles in dit bestand zijn spelwaarden voor de TryHackMe-room (geen echte geheimen).
 Pas ze hier aan; de rest van de code leest ze vanuit dit bestand.
 """
+import hashlib
 
 # Admin-account. De inloggegevens zitten in de bestandsnaam van de crewfoto op
-# de pagina "Over ons": <gebruikersnaam>_<wachtwoord>.svg
+# de pagina "Over ons": <gebruikersnaam>_<wachtwoord>.svg (kwetsbaarheid 1).
 ADMIN_USER = "fleetadmin"
 ADMIN_PASSWORD = "Orbit-Kepra-2026"
 ADMIN_IMAGE_NAME = f"{ADMIN_USER}_{ADMIN_PASSWORD}.svg"
 
-# Dwaalspoor: crew-login met een zwak standaardwachtwoord, zonder nuttige data.
+# Dwaalspoor: crew-login met een zwak standaardwachtwoord (kwetsbaarheid 6),
+# zonder nuttige data achter de login.
 CREW_USER = "crew"
 CREW_PASSWORD = "Welkom2024"
 
-# Kwetsbaarheid 3 (op de Ubuntu-VM): account dat via SSH met dit wachtwoord
-# inlogt. Het wachtwoord lekt via kwetsbaarheid 2 (LFI) in het boekingsbestand.
-OPS_USER = "flightops"
-OPS_PASSWORD = "F1ightOps!2026"
+# Kwetsbaarheid 5: de toegangscode voor /admin/database staat gewoon in een
+# onbeveiligd, publiek bestand (security misconfiguration) in plaats van
+# alleen zichtbaar te zijn voor de ingelogde admin.
+DB_ACCESS_CODE = "KEPRA-7F3A"
+
+# Kwetsbaarheid 4: de lanceercode wordt opgeslagen als ongezouten MD5-hash
+# (cryptographic failure). Het is een veelvoorkomend woord, dus met een
+# online hash-cracker (bv. crackstation.net) te achterhalen.
+LAUNCH_CODE = "launchcode"
+LAUNCH_CODE_HASH = hashlib.md5(LAUNCH_CODE.encode()).hexdigest()
+
+# Laatste puzzel: na een succesvolle lancering krijgt de speler nog een
+# MD5-hash. Ontcijferen geeft het woord dat de laatste vlag vormt.
+FINAL_WORD = "ignition"
+FINAL_WORD_HASH = hashlib.md5(FINAL_WORD.encode()).hexdigest()
 
 # Vlaggen
-FLAG_HIDDEN = "VS{BEACON_SIGNAL_FOUND}"       # verstopt in de API van de bestemmingen; opent de database
-FLAG_ADMIN = "VS{ADMIN_PANEL_ACCESS}"         # staat in het adminpaneel na het inloggen (ook via SQLi te krijgen)
-FLAG_LAUNCH = "VS{LAUNCH_DATA_RETRIEVED}"     # staat in de lanceerdata in de database
-FLAG_LFI = "VS{LFI_BOOKING_MANIFEST}"         # staat in het interne bestand buiten de boekingsmap (LFI)
+FLAG_ADMIN = "VS{ADMIN_PANEL_ACCESS}"                  # /admin/panel, na inloggen
+FLAG_CODES = "VS{DB_CODE_LEAKED}"                      # publiek db_codes.txt-bestand
+FLAG_LAUNCH_ACCESS = "VS{LAUNCH_SEQUENCE_UNLOCKED}"    # in /admin/database, bij de lanceercode
+FLAG_FINAL = "VS{" + FINAL_WORD.upper() + "}"          # na het ontcijferen van de laatste MD5-hash
 
 SECRET_KEY = "interstellar-travel-dev-key-change-me"

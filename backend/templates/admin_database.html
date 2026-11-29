@@ -39,5 +39,23 @@
     <p class="muted">Nog geen boekingen.</p>
     {% endif %}
   </section>
+
+  <section class="card">
+    <h2>Lancering IT-999 Kepra</h2>
+    {% if not launched %}
+    <p class="muted">Deze lancering vereist een autorisatiecode. De code staat alleen als hash
+      opgeslagen (zie "Lading" hierboven) - ontcijfer de MD5-hash om de code te vinden.</p>
+    {% if launch_error %}<p class="error">{{ launch_error }}</p>{% endif %}
+    <form method="post" action="{{ url_for('admin_database_launch') }}">
+      <label>Lanceercode
+        <input type="text" name="code" autocomplete="off" required placeholder="ontcijferde code">
+      </label>
+      <button type="submit" class="btn">Lanceren</button>
+    </form>
+    {% else %}
+    <p>Lancering bevestigd. Bevestigingscode (MD5), ontcijfer deze voor de laatste vlag:</p>
+    <p class="flag">{{ final_hash }}</p>
+    {% endif %}
+  </section>
 </div>
 {% endblock %}

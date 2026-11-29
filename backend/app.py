@@ -4,12 +4,13 @@ Routes
   /                      React-site (dist), met SPA-fallback
   /api/...               JSON voor vluchten, bestemmingen, boekingen, crew-login (dwaalspoor)
   /admin                 inlogpagina voor administrators
-  /admin/panel           adminpaneel (vlag 2)
-  /admin/database        database met toegangscode (vlag 1 opent hem, vlag 3 is het einddoel)
+  /admin/panel           adminpaneel (vlag 1: FLAG_ADMIN)
+  /admin/database        database met toegangscode (via het publieke bestand of SQL-injectie)
+  /admin/database/launch raketlancering met de (gehashte) lanceercode
+  /static/exports/...    per ongeluk publiek gezet backupbestand (kwetsbaarheid 5)
   /robots.txt            hint naar /admin
 """
-import hmac
-import secrets
+import hashlib
 from functools import wraps
 from pathlib import Path
 
@@ -36,26 +37,23 @@ def install_team_image():
     (target_dir / config.ADMIN_IMAGE_NAME).write_bytes((BASE / "assets" / "team_photo.svg").read_bytes())
 
 
-def install_private_notes():
-    """Zet het interne notitiebestand neer dat buiten de boekingsmap staat
-    (het doelwit van de LFI-kwetsbaarheid, kwetsbaarheid 2)."""
-    target_dir = BASE / "private"
-    target_dir.mkdir(exist_ok=True)
-    (target_dir / "ops_notes.txt").write_text(
-        "INTERSTELLAR TRAVEL - INTERNE NOTITIE (ground-ops)\n"
-        "Niet voor openbare toegang.\n\n"
-        "Service-account voor het check-in-systeem (SSH op de lanceerserver):\n"
-        f"  gebruiker: {config.OPS_USER}\n"
-        f"  wachtwoord: {config.OPS_PASSWORD}\n\n"
-        "Opmerking: dit wachtwoord staat ook op het gedeelde groundops-account.\n"
-        "Niet hergebruiken op andere systemen.\n\n"
-        f"VLAG: {config.FLAG_LFI}\n",
+def install_db_codes_leak():
+    """Kwetsbaarheid 5: een backup van de database-toegangscodes staat gewoon
+    in de publieke static-map, zonder enige authenticatie (security
+    misconfiguration) i.p.v. alleen zichtbaar voor de ingelogde admin."""
+    target_dir = BASE / "static" / "exports"
+    target_dir.mkdir(parents=True, exist_ok=True)
+    (target_dir / "db_codes.txt").write_text(
+        "INTERSTELLAR TRAVEL - BACKUP TOEGANGSCODES (database)\n"
+        "Niet voor openbare toegang - verwijderen na de migratie!\n\n"
+        f"{config.ADMIN_USER}: {config.DB_ACCESS_CODE}\n\n"
+        f"VLAG: {config.FLAG_CODES}\n",
         encoding="utf-8",
     )
 
 
 install_team_image()
-install_private_notes()
+install_db_codes_leak()
 
 
 def rows(query, args=()):
@@ -90,7 +88,6 @@ def api_about():
 
 
 MANIFEST_DIR = BASE / "bookings"
-PRIVATE_DIR = BASE / "private"
 
 
 def write_manifest(reference, name, email, code):
@@ -137,11 +134,9 @@ def api_book():
 
 @app.get("/api/bookings/manifest")
 def api_manifest():
-    """Kwetsbaarheid 2: de bestandsnaam uit de queryparameter wordt zonder
-    validatie aan de map geplakt, waardoor path traversal (LFI) mogelijk is."""
     name = request.args.get("file", "")
-    target = MANIFEST_DIR / name
-    if not target.is_file():
+    target = (MANIFEST_DIR / name).resolve()
+    if MANIFEST_DIR.resolve() not in target.parents or not target.is_file():
         abort(404)
     return Response(target.read_text(encoding="utf-8", errors="replace"), mimetype="text/plain")
 
@@ -178,23 +173,19 @@ def admin_required(view):
 
 @app.route("/admin", methods=["GET", "POST"])
 def admin_login():
-    """Kwetsbaarheid 1: de login bouwt de SQL-query met stringopbouw, waardoor
-    gebruikersinvoer rechtstreeks in de query terechtkomt (SQL-injectie)."""
+    """Kwetsbaarheid 2: deze pagina is zonder enige restrictie (geen interne
+    netwerk-eis, geen rate limiting) publiek bereikbaar - de inloggegevens
+    zelf (kwetsbaarheid 1) staan in de bestandsnaam van de crewfoto op
+    "Over ons"."""
     error = None
     if request.method == "POST":
         user = request.form.get("username", "")
         password = request.form.get("password", "")
-        query = (
-            "SELECT * FROM administrators WHERE username = '" + user + "'"
-            " AND password = '" + password + "'"
+        found = rows(
+            "SELECT * FROM administrators WHERE username = ? AND password = ?",
+            (user, password),
         )
-        conn = db.connect()
-        try:
-            row = conn.execute(query).fetchone()
-        except Exception:
-            row = None
-        finally:
-            conn.close()
+        row = found[0] if found else None
         if row is not None:
             session["admin"] = True
             session["admin_user"] = row["username"]
@@ -212,9 +203,26 @@ def admin_panel():
 @app.route("/admin/database", methods=["GET", "POST"])
 @admin_required
 def admin_database():
+    """Kwetsbaarheid 3: de toegangscode wordt met stringopbouw in de SQL-query
+    geplakt, waardoor SQL-injectie de bedoelde code omzeilt. De bedoelde route
+    is de code uit het publiek staande backupbestand (kwetsbaarheid 5,
+    /static/exports/db_codes.txt)."""
     error = None
     if request.method == "POST":
-        if same(request.form.get("code", "").strip(), config.FLAG_HIDDEN):
+        code = request.form.get("code", "")
+        username = session.get("admin_user", "")
+        query = (
+            "SELECT * FROM db_access_codes WHERE username = '" + username + "'"
+            " AND code = '" + code + "'"
+        )
+        conn = db.connect()
+        try:
+            match = conn.execute(query).fetchone()
+        except Exception:
+            match = None
+        finally:
+            conn.close()
+        if match is not None:
             session["db"] = True
         else:
             error = "Toegangscode ongeldig."
@@ -224,7 +232,25 @@ def admin_database():
         "admin_database.html",
         launches=rows("SELECT * FROM launches ORDER BY id"),
         bookings=rows("SELECT reference, name, flight_code, created FROM bookings ORDER BY id DESC LIMIT 20"),
+        launched=session.get("launched", False),
+        final_hash=config.FINAL_WORD_HASH if session.get("launched") else None,
+        launch_error=session.pop("launch_error", None),
     )
+
+
+@app.post("/admin/database/launch")
+@admin_required
+def admin_database_launch():
+    """Kwetsbaarheid 4: de lanceercode is alleen als ongezouten MD5-hash
+    opgeslagen (zie db.LAUNCHES) - met een online hash-cracker te kraken."""
+    if not session.get("db"):
+        return redirect(url_for("admin_database"))
+    code = request.form.get("code", "").strip()
+    if hashlib.md5(code.encode()).hexdigest() == config.LAUNCH_CODE_HASH:
+        session["launched"] = True
+    else:
+        session["launch_error"] = "Lanceercode onjuist."
+    return redirect(url_for("admin_database"))
 
 
 @app.get("/admin/logout")
@@ -258,4 +284,7 @@ def spa(path=""):
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000)
+    # threaded=True: anders verwerkt de dev-server maar 1 request tegelijk,
+    # waardoor de site (meerdere JS/model-bestanden tegelijk) traag aanvoelt
+    # op een VM met weinig vCPU's.
+    app.run(host="0.0.0.0", port=5000, threaded=True)

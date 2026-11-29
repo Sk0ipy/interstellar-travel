@@ -8,6 +8,7 @@ __pycache__/
 # generated at runtime
 backend/*.db
 backend/static/team/
+backend/static/exports/
 
 # Blender back-ups and old iterations
 *.blend1
@@ -17,6 +18,5 @@ interstellar_travel_planet_test.glb
 # local tooling
 .claude/
 
-# door de LFI-kwetsbaarheid doelwit; runtime-gegenereerd
-backend/private/
+# runtime-gegenereerde boekingsbestanden
 backend/bookings/
