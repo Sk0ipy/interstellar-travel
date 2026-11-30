@@ -9,12 +9,13 @@
     <h2>Geplande lanceringen</h2>
     <div class="scroll">
       <table>
-        <thead><tr><th>Raket</th><th>Route</th><th>Venster</th><th>Pad</th><th>Status</th><th>Lading</th></tr></thead>
+        <thead><tr><th>Raket</th><th>Route</th><th>Venster</th><th>Pad</th><th>Status</th><th>Lading</th><th>Autorisatie (MD5)</th></tr></thead>
         <tbody>
         {% for l in launches %}
           <tr>
             <td>{{ l.rocket }}</td><td>{{ l.route }}</td><td>{{ l.launch_window }}</td>
             <td>{{ l.pad }}</td><td>{{ l.status }}</td><td>{{ l.payload }}</td>
+            <td>{{ l.auth_hash or "—" }}</td>
           </tr>
         {% endfor %}
         </tbody>
@@ -44,7 +45,8 @@
     <h2>Lancering IT-999 Kepra</h2>
     {% if not launched %}
     <p class="muted">Deze lancering vereist een autorisatiecode. De code staat alleen als hash
-      opgeslagen (zie "Lading" hierboven) - ontcijfer de MD5-hash om de code te vinden.</p>
+      opgeslagen (zie "Autorisatie (MD5)" bij IT-999 Kepra hierboven) - ontcijfer de MD5-hash
+      om de code te vinden.</p>
     {% if launch_error %}<p class="error">{{ launch_error }}</p>{% endif %}
     <form method="post" action="{{ url_for('admin_database_launch') }}">
       <label>Lanceercode
