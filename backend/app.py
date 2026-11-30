@@ -10,12 +10,17 @@ Routes
   /static/exports/...    per ongeluk publiek gezet backupbestand (kwetsbaarheid 5)
   /robots.txt            hint naar /admin
 """
+import gzip
 import hashlib
-from functools import wraps
+import hmac
+import mimetypes
+import secrets
+from functools import lru_cache, wraps
 from pathlib import Path
 
 from flask import (Flask, Response, abort, jsonify, redirect, render_template,
                    request, send_from_directory, session, url_for)
+from flask_compress import Compress
 
 import config
 import db
@@ -25,6 +30,13 @@ DIST = BASE.parent / "website" / "dist"
 
 app = Flask(__name__, static_folder=str(BASE / "static"), static_url_path="/static")
 app.secret_key = config.SECRET_KEY
+# De site stuurt een paar MB aan JS/3D-model mee; zonder compressie duurt het
+# laden van die bestanden lang op een VM met een trage (virtuele) netwerkadapter.
+app.config["COMPRESS_MIMETYPES"] = [
+    "text/html", "text/css", "text/plain", "application/javascript",
+    "application/json", "model/gltf-binary", "application/octet-stream",
+]
+Compress(app)
 db.init_db()
 
 
@@ -269,6 +281,15 @@ def robots():
     return Response(text, mimetype="text/plain")
 
 
+COMPRESSIBLE_SUFFIXES = (".js", ".css", ".html", ".svg", ".json")
+
+
+@lru_cache(maxsize=64)
+def _gzipped(path: str) -> bytes:
+    with open(path, "rb") as f:
+        return gzip.compress(f.read(), compresslevel=6)
+
+
 @app.get("/<path:path>")
 @app.get("/")
 def spa(path=""):
@@ -277,7 +298,20 @@ def spa(path=""):
         abort(404)
     target = DIST / path
     if path and target.is_file():
-        return send_from_directory(DIST, path)
+        # Vite's /assets/* bestanden hebben een hash in de naam (veilig om lang te
+        # cachen); overige publieke bestanden (bv. planet.glb) een dag.
+        max_age = 31536000 if path.startswith("assets/") else 86400
+        # send_from_directory streamt met direct_passthrough, waardoor Flask-Compress
+        # het overslaat - voor de grote JS/CSS-bundel gzippen we die zelf (eenmalig,
+        # gecached), dat is op een trage VM-verbinding de grootste snelheidswinst.
+        if path.endswith(COMPRESSIBLE_SUFFIXES) and "gzip" in request.headers.get("Accept-Encoding", ""):
+            resp = Response(_gzipped(str(target)))
+            resp.headers["Content-Type"] = mimetypes.guess_type(path)[0] or "application/octet-stream"
+            resp.headers["Content-Encoding"] = "gzip"
+            resp.headers["Cache-Control"] = f"public, max-age={max_age}"
+            resp.headers["Vary"] = "Accept-Encoding"
+            return resp
+        return send_from_directory(DIST, path, max_age=max_age)
     if (DIST / "index.html").is_file():
         return send_from_directory(DIST, "index.html")
     return "Bouw de site eerst met 'npm run build' in de map website.", 503

@@ -39,8 +39,8 @@ export default function Scene({ onHotspotClick, onHotspotHover, autoRotate }) {
   return (
     <Canvas
       camera={{ position: [0, 3, 15], fov: 45, near: 0.1, far: 200 }}
-      dpr={[1, 2]}
-      gl={{ antialias: true }}
+      dpr={1}
+      gl={{ antialias: false }}
     >
       <color attach="background" args={['#02040a']} />
       <ShiftView />
@@ -64,7 +64,7 @@ export default function Scene({ onHotspotClick, onHotspotHover, autoRotate }) {
         autoRotateSpeed={0.5}
       />
       <EffectComposer multisampling={0}>
-        <Bloom intensity={0.6} luminanceThreshold={0.9} luminanceSmoothing={0.2} mipmapBlur />
+        <Bloom intensity={0.6} luminanceThreshold={0.9} luminanceSmoothing={0.2} />
       </EffectComposer>
     </Canvas>
   )
