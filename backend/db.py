@@ -1,4 +1,5 @@
 """SQLite-database: schema en voorbeelddata voor Interstellar Travel."""
+import hashlib
 import sqlite3
 from pathlib import Path
 
@@ -98,6 +99,27 @@ OLD_BOOKINGS = [
     ("OB-0416", "T. Nakamura", "IT-101", "afgerond"),
 ]
 
+_NOISE_FIRST_NAMES = ["J.", "M.", "S.", "R.", "T.", "A.", "K.", "L.", "D.", "N.", "P.", "E."]
+_NOISE_LAST_NAMES = [
+    "de Vries", "Okafor", "Lindqvist", "Haddad", "Nakamura", "Bakker", "Moreau", "Singh",
+    "Petrova", "Almeida", "Jansen", "Kowalski", "Mustafa", "Lindberg", "Chen", "Dubois",
+]
+_NOISE_STATUSES_BOOKING = ["afgerond", "geannuleerd"]
+
+
+def _noise_bookings(count):
+    """Veel (nep) boekingen als ruis, zodat de boekingentabel ook niet in één
+    scherm past."""
+    out = []
+    bookable_codes = [f[0] for f in FLIGHTS if f[7]]
+    for i in range(count):
+        first = _NOISE_FIRST_NAMES[i % len(_NOISE_FIRST_NAMES)]
+        last = _NOISE_LAST_NAMES[(i // len(_NOISE_FIRST_NAMES)) % len(_NOISE_LAST_NAMES)]
+        code = bookable_codes[i % len(bookable_codes)]
+        out.append((f"IT-{9000 + i}", f"{first} {last}", f"{first.lower()}{i}@mailbox.example",
+                     code))
+    return out
+
 _NOISE_ROUTES = ["Aurora Station", "Halcyon Dome", "Vesper Ridge", "Lumen Colony", "Cobalt Mines", "Polaris Outpost"]
 _NOISE_PADS = ["Pad A", "Pad B", "Pad C", "Pad D"]
 _NOISE_TIMES = ["05:00", "06:30", "08:00", "09:15", "11:30", "13:00", "14:45", "16:00", "18:30", "20:15", "22:00"]
@@ -108,37 +130,40 @@ _NOISE_PAYLOADS = ["Passagiers", "Vracht", "Vracht + passagiers", "Post", "Weten
 
 def _noise_launches(count, start=0):
     """Vult de tabel met routine-lanceringen (geen kwetsbaarheid) als ruis, zodat
-    IT-999 Kepra niet simpelweg bovenaan een kort lijstje staat."""
+    IT-999 Kepra niet simpelweg bovenaan een kort lijstje staat. Krijgt ook een
+    decoy-hash (geen vlag erachter) zodat "heeft een hash" geen manier is om
+    'm eruit te pikken."""
     out = []
     for i in range(start, start + count):
         route = _NOISE_ROUTES[i % len(_NOISE_ROUTES)]
+        rocket = f"IT-{200 + i:03d} {route.split()[0]}"
         out.append((
-            f"IT-{200 + i:03d} {route.split()[0]}",
+            rocket,
             f"Launch Base → {route}",
             f"{_NOISE_DAYS[(i // len(_NOISE_TIMES)) % len(_NOISE_DAYS)]} {_NOISE_TIMES[i % len(_NOISE_TIMES)]}",
             _NOISE_PADS[i % len(_NOISE_PADS)],
             _NOISE_STATUSES[i % len(_NOISE_STATUSES)],
             _NOISE_PAYLOADS[i % len(_NOISE_PAYLOADS)],
-            None,
+            hashlib.md5(f"decoy-{rocket}-{i}".encode()).hexdigest(),
         ))
     return out
 
 
 LAUNCHES = (
-    _noise_launches(150, start=0)
+    _noise_launches(350, start=0)
     + [
         ("IT-01 Voyager", "Launch Base → Aurora Station", "dagelijks 08:00", "Pad A", "gepland", "Passagiers", None),
         ("IT-02 Halcyon", "Launch Base → Halcyon Dome", "dagelijks 11:30", "Pad A", "gepland", "Passagiers", None),
         ("IT-04 Polaris", "Launch Base → Polaris Outpost", "zaterdag 06:00", "Pad B", "gepland",
          "Vracht + passagiers", None),
     ]
-    + _noise_launches(100, start=150)
+    + _noise_launches(400, start=350)
     + [
         ("IT-999 Kepra", "Launch Base → Kepra Relay", "GECLASSIFICEERD", "Pad A (nacht)",
          "wacht op autorisatie",
          f"Gesloten vracht. Toegang ontgrendeld: {config.FLAG_LAUNCH_ACCESS}", config.LAUNCH_CODE_HASH),
     ]
-    + _noise_launches(100, start=250)
+    + _noise_launches(400, start=750)
 )
 
 
@@ -179,5 +204,9 @@ def init_db():
         conn.executemany(
             "INSERT INTO launches (rocket, route, launch_window, pad, status, payload, auth_hash)"
             " VALUES (?,?,?,?,?,?,?)", LAUNCHES)
+    if conn.execute("SELECT COUNT(*) FROM bookings").fetchone()[0] == 0:
+        conn.executemany(
+            "INSERT INTO bookings (reference, name, email, flight_code) VALUES (?,?,?,?)",
+            _noise_bookings(300))
     conn.commit()
     conn.close()

@@ -28,6 +28,9 @@ import db
 BASE = Path(__file__).parent
 DIST = BASE.parent / "website" / "dist"
 
+LAUNCH_PAGE_SIZE = 40
+BOOKING_PAGE_SIZE = 25
+
 app = Flask(__name__, static_folder=str(BASE / "static"), static_url_path="/static")
 app.secret_key = config.SECRET_KEY
 # De site stuurt een paar MB aan JS/3D-model mee; zonder compressie duurt het
@@ -239,10 +242,44 @@ def admin_database():
             error = "Toegangscode ongeldig."
     if not session.get("db"):
         return render_template("admin_gate.html", error=error)
+
+    q = request.args.get("q", "").strip()
+    if q:
+        # Zoekbalk, met opzet weer stringopbouw (zelfde thema als de toegangscode
+        # hierboven) - helpt zowel legitiem zoeken als een bonus SQLi-oefening.
+        query = (
+            "SELECT * FROM launches WHERE rocket LIKE '%" + q + "%'"
+            " OR route LIKE '%" + q + "%' ORDER BY id"
+        )
+        conn = db.connect()
+        try:
+            launches = [dict(r) for r in conn.execute(query).fetchall()]
+        except Exception:
+            launches = []
+        finally:
+            conn.close()
+        launch_page, launch_pages = 1, 1
+    else:
+        total_launches = rows("SELECT COUNT(*) AS n FROM launches")[0]["n"]
+        launch_pages = max(1, -(-total_launches // LAUNCH_PAGE_SIZE))
+        launch_page = min(max(request.args.get("page", 1, type=int) or 1, 1), launch_pages)
+        launches = rows(
+            "SELECT * FROM launches ORDER BY id LIMIT ? OFFSET ?",
+            (LAUNCH_PAGE_SIZE, (launch_page - 1) * LAUNCH_PAGE_SIZE),
+        )
+
+    total_bookings = rows("SELECT COUNT(*) AS n FROM bookings")[0]["n"]
+    booking_pages = max(1, -(-total_bookings // BOOKING_PAGE_SIZE))
+    booking_page = min(max(request.args.get("bpage", 1, type=int) or 1, 1), booking_pages)
+    bookings = rows(
+        "SELECT reference, name, flight_code, created FROM bookings ORDER BY id DESC LIMIT ? OFFSET ?",
+        (BOOKING_PAGE_SIZE, (booking_page - 1) * BOOKING_PAGE_SIZE),
+    )
+
     return render_template(
         "admin_database.html",
-        launches=rows("SELECT * FROM launches ORDER BY id"),
-        bookings=rows("SELECT reference, name, flight_code, created FROM bookings ORDER BY id DESC LIMIT 20"),
+        launches=launches, launch_page=launch_page, launch_pages=launch_pages, q=q,
+        bookings=bookings, booking_page=booking_page, booking_pages=booking_pages,
     )
 
 

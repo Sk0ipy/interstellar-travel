@@ -7,6 +7,11 @@
 
   <section class="card">
     <h2>Geplande lanceringen</h2>
+    <form class="search" method="get" action="{{ url_for('admin_database') }}">
+      <input type="text" name="q" value="{{ q }}" placeholder="zoek op raket of route…">
+      <button type="submit" class="btn small">Zoeken</button>
+      {% if q %}<a class="back" href="{{ url_for('admin_database') }}">wis zoekopdracht</a>{% endif %}
+    </form>
     <div class="scroll">
       <table>
         <thead><tr><th>Raket</th><th>Route</th><th>Venster</th><th>Pad</th><th>Status</th><th>Lading</th><th>Autorisatie (MD5)</th></tr></thead>
@@ -21,6 +26,15 @@
         </tbody>
       </table>
     </div>
+    {% if not q and launch_pages > 1 %}
+    <nav class="pager">
+      <a class="btn small {{ 'disabled' if launch_page <= 1 }}"
+         href="{{ url_for('admin_database', page=launch_page-1, bpage=booking_page) }}">← Vorige</a>
+      <span class="muted">pagina {{ launch_page }} / {{ launch_pages }}</span>
+      <a class="btn small {{ 'disabled' if launch_page >= launch_pages }}"
+         href="{{ url_for('admin_database', page=launch_page+1, bpage=booking_page) }}">Volgende →</a>
+    </nav>
+    {% endif %}
   </section>
 
   <section class="card">
@@ -36,6 +50,15 @@
         </tbody>
       </table>
     </div>
+    {% if booking_pages > 1 %}
+    <nav class="pager">
+      <a class="btn small {{ 'disabled' if booking_page <= 1 }}"
+         href="{{ url_for('admin_database', page=launch_page, bpage=booking_page-1) }}">← Vorige</a>
+      <span class="muted">pagina {{ booking_page }} / {{ booking_pages }}</span>
+      <a class="btn small {{ 'disabled' if booking_page >= booking_pages }}"
+         href="{{ url_for('admin_database', page=launch_page, bpage=booking_page+1) }}">Volgende →</a>
+    </nav>
+    {% endif %}
     {% else %}
     <p class="muted">Nog geen boekingen.</p>
     {% endif %}
