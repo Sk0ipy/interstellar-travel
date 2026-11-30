@@ -161,7 +161,7 @@ LAUNCHES = (
     + [
         ("IT-999 Kepra", "Launch Base → Kepra Relay", "GECLASSIFICEERD", "Pad A (nacht)",
          "wacht op autorisatie",
-         f"Gesloten vracht. Toegang ontgrendeld: {config.FLAG_LAUNCH_ACCESS}", config.LAUNCH_CODE_HASH),
+         "Gesloten vracht.", config.LAUNCH_CODE_HASH),
     ]
     + _noise_launches(400, start=750)
 )

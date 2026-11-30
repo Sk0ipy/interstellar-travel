@@ -278,6 +278,7 @@ def admin_database():
 
     return render_template(
         "admin_database.html",
+        flag=config.FLAG_LAUNCH_ACCESS,
         launches=launches, launch_page=launch_page, launch_pages=launch_pages, q=q,
         bookings=bookings, booking_page=booking_page, booking_pages=booking_pages,
     )
