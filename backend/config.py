@@ -34,7 +34,6 @@ FINAL_WORD_HASH = hashlib.md5(FINAL_WORD.encode()).hexdigest()
 
 # Vlaggen
 FLAG_ADMIN = "VS{ADMIN_PANEL_ACCESS}"                  # /admin/panel, na inloggen
-FLAG_CODES = "VS{DB_CODE_LEAKED}"                      # publiek db_codes.txt-bestand
 FLAG_LAUNCH_ACCESS = "VS{LAUNCH_SEQUENCE_UNLOCKED}"    # in /admin/database, bij de lanceercode
 FLAG_FINAL = "VS{" + FINAL_WORD.upper() + "}"          # na het ontcijferen van de laatste MD5-hash
 

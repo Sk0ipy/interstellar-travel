@@ -58,8 +58,7 @@ def install_db_codes_leak():
     (target_dir / "db_codes.txt").write_text(
         "INTERSTELLAR TRAVEL - BACKUP TOEGANGSCODES (database)\n"
         "Niet voor openbare toegang - verwijderen na de migratie!\n\n"
-        f"{config.ADMIN_USER}: {config.DB_ACCESS_CODE}\n\n"
-        f"VLAG: {config.FLAG_CODES}\n",
+        f"{config.ADMIN_USER}: {config.DB_ACCESS_CODE}\n",
         encoding="utf-8",
     )
 

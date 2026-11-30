@@ -60,10 +60,10 @@ Idee: **Admin inlog → Database → Raketlancering**.
    `/admin/panel`.
 2. **Database.** Het systeemlogboek in het adminpaneel verwijst naar `/admin/database` en
    naar een nog niet opgeruimde backup. Die backup staat gewoon publiek op
-   `/static/exports/db_codes.txt` en geeft de toegangscode plus **vlag 2** (`FLAG_CODES`).
+   `/static/exports/db_codes.txt` en geeft de toegangscode.
    (Alternatieve route: de toegangscode-check op `/admin/database` bouwt de SQL-query met
    stringopbouw op, dus `' OR '1'='1' -- ` als code werkt ook, zonder de echte code te kennen.)
-3. **Raketlancering.** In de database staat lancering IT-999 Kepra met **vlag 3**
+3. **Raketlancering.** In de database staat lancering IT-999 Kepra met **vlag 2**
    (`FLAG_LAUNCH_ACCESS`) en een lanceercode die alleen als MD5-hash is opgeslagen. Ontcijfer
    die hash (bv. met crackstation.net of hashcat + rockyou — het is een gewoon woord) en
    gebruik de ontcijferde code in het lanceerformulier.
