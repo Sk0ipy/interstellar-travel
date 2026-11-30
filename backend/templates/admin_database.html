@@ -55,7 +55,8 @@
       <button type="submit" class="btn">Lanceren</button>
     </form>
     {% else %}
-    <p>Lancering bevestigd. Bevestigingscode (MD5), ontcijfer deze voor de laatste vlag:</p>
+    <p>Lancering bevestigd. Bevestigingscode (MD5) - ontcijfer deze en vul het resultaat in als
+      <code>VS{</code>WOORD<code>}</code> (in hoofdletters) voor de laatste vlag:</p>
     <p class="flag">{{ final_hash }}</p>
     {% endif %}
   </section>
