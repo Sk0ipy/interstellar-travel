@@ -243,25 +243,31 @@ def admin_database():
         "admin_database.html",
         launches=rows("SELECT * FROM launches ORDER BY id"),
         bookings=rows("SELECT reference, name, flight_code, created FROM bookings ORDER BY id DESC LIMIT 20"),
-        launched=session.get("launched", False),
-        final_hash=config.FINAL_WORD_HASH if session.get("launched") else None,
-        launch_error=session.pop("launch_error", None),
     )
 
 
-@app.post("/admin/database/launch")
+@app.route("/admin/database/launch", methods=["GET", "POST"])
 @admin_required
 def admin_database_launch():
     """Kwetsbaarheid 4: de lanceercode is alleen als ongezouten MD5-hash
     opgeslagen (zie db.LAUNCHES) - met een online hash-cracker te kraken."""
     if not session.get("db"):
         return redirect(url_for("admin_database"))
-    code = request.form.get("code", "").strip()
-    if hashlib.md5(code.encode()).hexdigest() == config.LAUNCH_CODE_HASH:
-        session["launched"] = True
-    else:
-        session["launch_error"] = "Lanceercode onjuist."
-    return redirect(url_for("admin_database"))
+    if request.method == "POST":
+        code = request.form.get("code", "").strip()
+        if hashlib.md5(code.encode()).hexdigest() == config.LAUNCH_CODE_HASH:
+            session["launched"] = True
+        else:
+            session["launch_error"] = "Lanceercode onjuist."
+        return redirect(url_for("admin_database_launch"))
+    launch = rows("SELECT * FROM launches WHERE rocket = 'IT-999 Kepra'")
+    return render_template(
+        "admin_launch.html",
+        launch=launch[0] if launch else None,
+        launched=session.get("launched", False),
+        final_hash=config.FINAL_WORD_HASH if session.get("launched") else None,
+        launch_error=session.pop("launch_error", None),
+    )
 
 
 @app.get("/admin/logout")
