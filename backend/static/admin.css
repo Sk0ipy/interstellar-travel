@@ -30,6 +30,7 @@ input:focus { border-color:var(--cyan); box-shadow:0 0 10px rgba(58,155,255,.5);
   border:1px solid var(--blue); padding:12px 22px; border-radius:999px; font-size:15px; cursor:pointer;
   text-decoration:none; font-weight:500; transition:background .15s, box-shadow .15s, transform .1s;
   box-shadow:0 0 14px rgba(58,155,255,.35), inset 0 0 10px rgba(58,155,255,.2); }
+.card > .btn { margin-top:14px; }
 .btn:hover { background:rgba(58,155,255,.2); box-shadow:0 0 22px rgba(58,155,255,.5), inset 0 0 10px rgba(58,155,255,.25); }
 .btn:active { transform:scale(.97); }
 .card.highlight { border-color:rgba(127,216,255,.6); box-shadow:0 0 36px rgba(58,155,255,.25); }
