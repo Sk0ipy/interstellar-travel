@@ -46,6 +46,11 @@ EOF
 systemctl daemon-reload
 systemctl enable --now interstellar-backend.service
 
+if [[ -n "${SUDO_USER:-}" ]]; then
+  echo "==> Eigendom van node_modules/.venv teruggeven aan ${SUDO_USER}"
+  chown -R "${SUDO_USER}:${SUDO_USER}" "${REPO_DIR}"
+fi
+
 echo ""
 echo "Klaar."
 echo "  - Website: http://<vm-ip>:5000"
