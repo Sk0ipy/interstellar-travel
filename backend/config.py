@@ -27,14 +27,9 @@ DB_ACCESS_CODE = "KEPRA-7F3A"
 LAUNCH_CODE = "launchcode"
 LAUNCH_CODE_HASH = hashlib.md5(LAUNCH_CODE.encode()).hexdigest()
 
-# Laatste puzzel: na een succesvolle lancering krijgt de speler nog een
-# MD5-hash. Ontcijferen geeft het woord dat de laatste vlag vormt.
-FINAL_WORD = "ignition"
-FINAL_WORD_HASH = hashlib.md5(FINAL_WORD.encode()).hexdigest()
-
 # Vlaggen
 FLAG_ADMIN = "VS{ADMIN_PANEL_ACCESS}"                  # /admin/panel, na inloggen
 FLAG_LAUNCH_ACCESS = "VS{LAUNCH_SEQUENCE_UNLOCKED}"    # in /admin/database, bij de lanceercode
-FLAG_FINAL = "VS{" + FINAL_WORD.upper() + "}"          # na het ontcijferen van de laatste MD5-hash
+FLAG_FINAL = "VS{IGNITION}"                            # direct zichtbaar na een succesvolle lancering
 
 SECRET_KEY = "interstellar-travel-dev-key-change-me"

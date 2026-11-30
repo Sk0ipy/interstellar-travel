@@ -67,8 +67,7 @@ Idee: **Admin inlog → Database → Raketlancering**.
    (`FLAG_LAUNCH_ACCESS`) en een lanceercode die alleen als MD5-hash is opgeslagen. Ontcijfer
    die hash (bv. met crackstation.net of hashcat + rockyou — het is een gewoon woord) en
    gebruik de ontcijferde code in het lanceerformulier.
-4. **Laatste vlag.** Een succesvolle lancering geeft een nieuwe MD5-hash terug. Ontcijfer ook
-   deze (weer een gewoon Engels woord) voor de laatste vlag: `VS{<WOORD in hoofdletters>}`.
+4. **Laatste vlag.** Een succesvolle lancering toont direct de laatste vlag (`VS{IGNITION}`).
    Gefeliciteerd!
 
 ## Dwaalspoor

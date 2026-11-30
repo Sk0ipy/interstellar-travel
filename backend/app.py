@@ -303,7 +303,7 @@ def admin_database_launch():
         "admin_launch.html",
         launch=launch[0] if launch else None,
         launched=session.get("launched", False),
-        final_hash=config.FINAL_WORD_HASH if session.get("launched") else None,
+        final_flag=config.FLAG_FINAL if session.get("launched") else None,
         launch_error=session.pop("launch_error", None),
     )
 
