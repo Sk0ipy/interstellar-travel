@@ -11,9 +11,6 @@
     {% endif %}
 
     {% if not launched %}
-    <p class="muted">Deze lancering vereist een autorisatiecode. De code staat alleen als
-      MD5-hash opgeslagen in de database (zie "Autorisatie (MD5)" bij IT-999 Kepra) - ontcijfer
-      die hash om de code te vinden.</p>
     {% if launch_error %}<p class="error">{{ launch_error }}</p>{% endif %}
     <form method="post" action="{{ url_for('admin_database_launch') }}">
       <label>Lanceercode
