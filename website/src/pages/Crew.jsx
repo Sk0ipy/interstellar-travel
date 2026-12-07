@@ -56,7 +56,6 @@ export default function Crew() {
         </label>
         {error && <p className="error">{error}</p>}
         <button className="cta" type="submit">Inloggen</button>
-        <p className="muted small">Nieuw? Gebruik je crew-account met het standaardwachtwoord (Welkom + oprichtingsjaar).</p>
       </form>
     </Page>
   )
