@@ -4,7 +4,7 @@ Routes
   /                      React-site (dist), met SPA-fallback
   /api/...               JSON voor vluchten, bestemmingen, boekingen, crew-login (dwaalspoor,
                          ook via SQL-injectie te omzeilen)
-  /ops-notes             interne notities met admin-inloggegevens als HTML-comment (kwetsbaarheid 1)
+  /ops-notes             interne notities met admin-inloggegevens in de JS-broncode (kwetsbaarheid 1)
   /admin                 inlogpagina voor administrators (ook via SQL-injectie te omzeilen)
   /admin/panel           adminpaneel (vlag 1: FLAG_ADMIN)
   /admin/database        database met toegangscode (echte code, of via SQL-injectie)
@@ -185,7 +185,9 @@ def admin_required(view):
 def admin_login():
     """Kwetsbaarheid 2: deze pagina is zonder enige restrictie (geen interne
     netwerk-eis, geen rate limiting) publiek bereikbaar. De inloggegevens zelf
-    (kwetsbaarheid 1) staan als HTML-comment op /ops-notes (zie robots.txt).
+    (kwetsbaarheid 1) staan in de JS-broncode op /ops-notes (zie robots.txt). Het pad naar
+    /admin zelf staat nergens vermeld - dat vinden spelers via het verborgen kristal op de
+    planeet.
     De query wordt met stringopbouw gebouwd, dus ook via SQL-injectie te
     omzeilen zonder de echte inloggegevens te kennen."""
     error = None
@@ -319,9 +321,9 @@ def admin_logout():
 
 @app.get("/ops-notes")
 def ops_notes():
-    """Kwetsbaarheid 1: interne technische notities met de admin-inloggegevens
-    als HTML-comment, per ongeluk nooit verwijderd voor livegang (alleen
-    zichtbaar via "pagina-bron bekijken")."""
+    """Kwetsbaarheid 1: interne technische notities met een debug-script dat de
+    admin-inloggegevens in platte tekst bevat, per ongeluk nooit verwijderd
+    voor livegang (alleen zichtbaar via "pagina-bron bekijken")."""
     return render_template(
         "ops_notes.html",
         admin_user=config.ADMIN_USER,

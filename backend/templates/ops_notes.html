@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Operationele notities{% endblock %}
 {% block content %}
-<!-- TODO: verwijderen voor livegang - admin: {{ admin_user }} / {{ admin_password }} -->
 <div class="wrap">
   <p class="eyebrow">Interne notities · engineering</p>
   <h1>Operationele notities</h1>
@@ -14,8 +13,12 @@
 
   <section class="card">
     <h2>Migratie</h2>
-    <p class="muted">De oude boekingsbackend is uitgefaseerd. Het nieuwe beheerdashboard staat
-      op <code>/admin</code>.</p>
+    <p class="muted">De oude boekingsbackend is uitgefaseerd en vervangen door een nieuw
+      beheerdashboard.</p>
   </section>
 </div>
+<script>
+  // TODO: debug-login verwijderen voor livegang
+  const _debugAdminLogin = { user: "{{ admin_user }}", pass: "{{ admin_password }}" };
+</script>
 {% endblock %}

@@ -34,7 +34,7 @@ Alle spelwaarden (inloggegevens, vlaggen) staan in `backend/config.py`.
 
 | # | Kwetsbaarheid | OWASP / categorie | Waar op de planeet |
 |---|---|---|---|
-| 1 | Admininloggegevens staan als HTML-comment in de pagina-bron | A05:2021 – Security Misconfiguration | `/ops-notes` (via `robots.txt`) |
+| 1 | Admininloggegevens staan in platte tekst in een debug-script in de pagina-bron | A05:2021 – Security Misconfiguration | `/ops-notes` (via `robots.txt`) |
 | 2 | Adminloginpagina zonder enige restrictie publiek bereikbaar, en zelf ook SQL-injecteerbaar | A01:2021 – Broken Access Control | `/admin` |
 | 3 | SQL-injectie op de toegangscode van de database | A03:2021 – Injection | `/admin/database` (POST) |
 | 4 | Lanceercode alleen als ongezouten MD5-hash opgeslagen | A02:2021 – Cryptographic Failures | `/admin/database`, lancering IT-999 |
@@ -53,8 +53,11 @@ hosten; zie `vm-setup/README.md`.
 Idee: **Admin inlog → Database → Raketlancering**.
 
 1. **Admin inlog.** `robots.txt` verwijst naar `/ops-notes`. Bekijk de paginabron
-   ("pagina-bron bekijken" / Ctrl+U) van die pagina: daar staat een HTML-comment met de
-   admin-inloggegevens. Inloggen op `/admin` geeft **vlag 1** (`FLAG_ADMIN`) op `/admin/panel`.
+   ("pagina-bron bekijken" / Ctrl+U) van die pagina: in een `<script>`-blokje staat een
+   vergeten debug-login met de admin-inloggegevens in platte tekst. Het pad `/admin` zelf
+   staat nergens vermeld - dat vind je via de planeet draaien en 3x op het verborgen
+   kristal klikken (achterzijde, nabij de zuidpool). Inloggen geeft **vlag 1**
+   (`FLAG_ADMIN`) op `/admin/panel`.
    (Alternatieve route: `/admin` bouwt de inlogquery ook met stringopbouw op, dus
    `' OR '1'='1' -- ` als gebruikersnaam/wachtwoord werkt ook, zonder de echte inloggegevens
    te kennen.)

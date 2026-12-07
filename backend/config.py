@@ -5,8 +5,10 @@ Pas ze hier aan; de rest van de code leest ze vanuit dit bestand.
 """
 import hashlib
 
-# Admin-account. De inloggegevens staan als HTML-comment op /ops-notes
-# (kwetsbaarheid 1), een pagina die via robots.txt te vinden is.
+# Admin-account. De inloggegevens staan in een debug-script in de JS-broncode
+# van /ops-notes (kwetsbaarheid 1), een pagina die via robots.txt te vinden is.
+# Het pad /admin zelf staat nergens vermeld - spelers vinden dat zelf (via het
+# verborgen kristal op de planeet).
 ADMIN_USER = "fleetadmin"
 ADMIN_PASSWORD = "Orbit-Kepra-2026"
 
