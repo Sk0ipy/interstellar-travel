@@ -63,6 +63,11 @@ CREATE TABLE IF NOT EXISTS db_access_codes (
     username TEXT UNIQUE NOT NULL,
     code TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS crew_members (
+    id INTEGER PRIMARY KEY,
+    username TEXT UNIQUE NOT NULL,
+    password TEXT NOT NULL
+);
 """
 
 DESTINATIONS = [
@@ -190,6 +195,9 @@ def init_db():
     if conn.execute("SELECT COUNT(*) FROM db_access_codes").fetchone()[0] == 0:
         conn.execute("INSERT INTO db_access_codes (username, code) VALUES (?, ?)",
                      (config.ADMIN_USER, config.DB_ACCESS_CODE))
+    if conn.execute("SELECT COUNT(*) FROM crew_members").fetchone()[0] == 0:
+        conn.execute("INSERT INTO crew_members (username, password) VALUES (?, ?)",
+                     (config.CREW_USER, config.CREW_PASSWORD))
     if conn.execute("SELECT COUNT(*) FROM destinations").fetchone()[0] == 0:
         conn.executemany(
             "INSERT INTO destinations (slug, name, region, description, distance, status)"

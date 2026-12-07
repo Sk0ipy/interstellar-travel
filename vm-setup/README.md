@@ -1,9 +1,8 @@
 # VM-opzet
 
-Alle 6 kwetsbaarheden zitten in de website + Flask-backend zelf (zie de hoofd-`README.md`).
+Alle kwetsbaarheden zitten in de website + Flask-backend zelf (zie de hoofd-`README.md`).
 Je hebt dus maar één VM nodig, en die heeft geen speciale aanvaller-tooling nodig — een
-gewone browser (en eventueel `gobuster`/curl voor het vinden van `/static/exports/...`) is
-genoeg om de room te spelen.
+gewone browser is genoeg om de room te spelen.
 
 ## Target-VM opzetten
 

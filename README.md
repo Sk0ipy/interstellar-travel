@@ -34,14 +34,13 @@ Alle spelwaarden (inloggegevens, vlaggen) staan in `backend/config.py`.
 
 | # | Kwetsbaarheid | OWASP / categorie | Waar op de planeet |
 |---|---|---|---|
-| 1 | Inloggegevens admin staan in de HTML-code | A05:2021 – Security Misconfiguration | "Over ons" (crewfoto, `img src`) |
-| 2 | Adminloginpagina zonder enige restrictie publiek bereikbaar | A01:2021 – Broken Access Control | `/admin` |
+| 1 | Admininloggegevens staan als HTML-comment in de pagina-bron | A05:2021 – Security Misconfiguration | `/ops-notes` (via `robots.txt`) |
+| 2 | Adminloginpagina zonder enige restrictie publiek bereikbaar, en zelf ook SQL-injecteerbaar | A01:2021 – Broken Access Control | `/admin` |
 | 3 | SQL-injectie op de toegangscode van de database | A03:2021 – Injection | `/admin/database` (POST) |
 | 4 | Lanceercode alleen als ongezouten MD5-hash opgeslagen | A02:2021 – Cryptographic Failures | `/admin/database`, lancering IT-999 |
-| 5 | Backup met admin-toegangscodes publiek in de static-map | A05:2021 – Security Misconfiguration | `/static/exports/db_codes.txt` |
-| 6 | Zwak standaardwachtwoord op de dwaalspoor-login | A07:2021 – Identification and Authentication Failures | `/crew` |
+| 5 | Zwak standaardwachtwoord op de dwaalspoor-login, zelf ook SQL-injecteerbaar | A07:2021 – Identification and Authentication Failures | `/crew` |
 
-Alle 6 kwetsbaarheden zitten in deze repo (website + Flask-backend) — er is geen tweede
+Alle kwetsbaarheden zitten in deze repo (website + Flask-backend) — er is geen tweede
 kwetsbare VM meer nodig. `vm-setup/` bevat alleen nog het setup-script om de site zelf te
 hosten; zie `vm-setup/README.md`.
 
@@ -53,16 +52,15 @@ hosten; zie `vm-setup/README.md`.
 
 Idee: **Admin inlog → Database → Raketlancering**.
 
-1. **Admin inlog.** Ontdek `/admin`: via `robots.txt` (Disallow: /admin), gobuster, of de
-   planeet draaien en 3x op het verborgen kristal klikken (achterzijde, nabij de zuidpool).
-   De inloggegevens staan in de bestandsnaam van de crewfoto op "Over ons":
-   `<gebruikersnaam>_<wachtwoord>.svg`. Inloggen geeft **vlag 1** (`FLAG_ADMIN`) op
-   `/admin/panel`.
-2. **Database.** Het systeemlogboek in het adminpaneel verwijst naar `/admin/database` en
-   naar een nog niet opgeruimde backup. Die backup staat gewoon publiek op
-   `/static/exports/db_codes.txt` en geeft de toegangscode.
-   (Alternatieve route: de toegangscode-check op `/admin/database` bouwt de SQL-query met
-   stringopbouw op, dus `' OR '1'='1' -- ` als code werkt ook, zonder de echte code te kennen.)
+1. **Admin inlog.** `robots.txt` verwijst naar `/ops-notes`. Bekijk de paginabron
+   ("pagina-bron bekijken" / Ctrl+U) van die pagina: daar staat een HTML-comment met de
+   admin-inloggegevens. Inloggen op `/admin` geeft **vlag 1** (`FLAG_ADMIN`) op `/admin/panel`.
+   (Alternatieve route: `/admin` bouwt de inlogquery ook met stringopbouw op, dus
+   `' OR '1'='1' -- ` als gebruikersnaam/wachtwoord werkt ook, zonder de echte inloggegevens
+   te kennen.)
+2. **Database.** De toegangscode-check op `/admin/database` bouwt de SQL-query met
+   stringopbouw op, dus `' OR '1'='1' -- ` als code geeft toegang zonder de echte code te
+   kennen.
 3. **Raketlancering.** In de database staat lancering IT-999 Kepra met **vlag 2**
    (`FLAG_LAUNCH_ACCESS`) en een lanceercode die alleen als MD5-hash is opgeslagen. Ontcijfer
    die hash (bv. met crackstation.net of hashcat + rockyou — het is een gewoon woord) en
@@ -72,4 +70,6 @@ Idee: **Admin inlog → Database → Raketlancering**.
 
 ## Dwaalspoor
 
-`/crew` (link "Crew login" in de header): zwak standaardwachtwoord (Welkom + oprichtingsjaar), maar binnen staat alleen een alleen-lezen archief van oude boekingen. Geen vlag, geen route verder.
+`/crew` (link "Crew login" in de header): zwak standaardwachtwoord (Welkom + oprichtingsjaar),
+ook via SQL-injectie (`' OR '1'='1' -- `) te omzeilen, maar binnen staat alleen een
+alleen-lezen archief van oude boekingen. Geen vlag, geen route verder.

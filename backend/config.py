@@ -5,20 +5,18 @@ Pas ze hier aan; de rest van de code leest ze vanuit dit bestand.
 """
 import hashlib
 
-# Admin-account. De inloggegevens zitten in de bestandsnaam van de crewfoto op
-# de pagina "Over ons": <gebruikersnaam>_<wachtwoord>.svg (kwetsbaarheid 1).
+# Admin-account. De inloggegevens staan als HTML-comment op /ops-notes
+# (kwetsbaarheid 1), een pagina die via robots.txt te vinden is.
 ADMIN_USER = "fleetadmin"
 ADMIN_PASSWORD = "Orbit-Kepra-2026"
-ADMIN_IMAGE_NAME = f"{ADMIN_USER}_{ADMIN_PASSWORD}.svg"
 
-# Dwaalspoor: crew-login met een zwak standaardwachtwoord (kwetsbaarheid 6),
-# zonder nuttige data achter de login.
+# Dwaalspoor: crew-login met een zwak standaardwachtwoord, maar ook (net als
+# /admin) met stringopbouw in de SQL-query - dus met SQL-injectie te omzeilen.
 CREW_USER = "crew"
 CREW_PASSWORD = "Welkom2024"
 
-# Kwetsbaarheid 5: de toegangscode voor /admin/database staat gewoon in een
-# onbeveiligd, publiek bestand (security misconfiguration) in plaats van
-# alleen zichtbaar te zijn voor de ingelogde admin.
+# Echte toegangscode voor /admin/database; bedoeld om via SQL-injectie
+# omzeild te worden (zie kwetsbaarheid 3).
 DB_ACCESS_CODE = "KEPRA-7F3A"
 
 # Kwetsbaarheid 4: de lanceercode wordt opgeslagen als ongezouten MD5-hash

@@ -8,7 +8,6 @@ __pycache__/
 # generated at runtime
 backend/*.db
 backend/static/team/
-backend/static/exports/
 
 # Blender back-ups and old iterations
 *.blend1

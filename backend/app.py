@@ -2,17 +2,17 @@
 
 Routes
   /                      React-site (dist), met SPA-fallback
-  /api/...               JSON voor vluchten, bestemmingen, boekingen, crew-login (dwaalspoor)
-  /admin                 inlogpagina voor administrators
+  /api/...               JSON voor vluchten, bestemmingen, boekingen, crew-login (dwaalspoor,
+                         ook via SQL-injectie te omzeilen)
+  /ops-notes             interne notities met admin-inloggegevens als HTML-comment (kwetsbaarheid 1)
+  /admin                 inlogpagina voor administrators (ook via SQL-injectie te omzeilen)
   /admin/panel           adminpaneel (vlag 1: FLAG_ADMIN)
-  /admin/database        database met toegangscode (via het publieke bestand of SQL-injectie)
+  /admin/database        database met toegangscode (echte code, of via SQL-injectie)
   /admin/database/launch raketlancering met de (gehashte) lanceercode
-  /static/exports/...    per ongeluk publiek gezet backupbestand (kwetsbaarheid 5)
-  /robots.txt            hint naar /admin
+  /robots.txt            hint naar /ops-notes
 """
 import gzip
 import hashlib
-import hmac
 import mimetypes
 import secrets
 from functools import lru_cache, wraps
@@ -30,6 +30,7 @@ DIST = BASE.parent / "website" / "dist"
 
 LAUNCH_PAGE_SIZE = 40
 BOOKING_PAGE_SIZE = 25
+CREW_PHOTO_NAME = "crew.svg"
 
 app = Flask(__name__, static_folder=str(BASE / "static"), static_url_path="/static")
 app.secret_key = config.SECRET_KEY
@@ -44,30 +45,15 @@ db.init_db()
 
 
 def install_team_image():
-    """Zet de crewfoto neer onder een bestandsnaam met de admin-inloggegevens."""
+    """Zet de crewfoto neer (gewone, vaste bestandsnaam - geen inloggegevens erin)."""
     target_dir = BASE / "static" / "team"
     target_dir.mkdir(parents=True, exist_ok=True)
     for old in target_dir.glob("*.svg"):
         old.unlink()
-    (target_dir / config.ADMIN_IMAGE_NAME).write_bytes((BASE / "assets" / "team_photo.svg").read_bytes())
-
-
-def install_db_codes_leak():
-    """Kwetsbaarheid 5: een backup van de database-toegangscodes staat gewoon
-    in de publieke static-map, zonder enige authenticatie (security
-    misconfiguration) i.p.v. alleen zichtbaar voor de ingelogde admin."""
-    target_dir = BASE / "static" / "exports"
-    target_dir.mkdir(parents=True, exist_ok=True)
-    (target_dir / "db_codes.txt").write_text(
-        "INTERSTELLAR TRAVEL - BACKUP TOEGANGSCODES (database)\n"
-        "Niet voor openbare toegang - verwijderen na de migratie!\n\n"
-        f"{config.ADMIN_USER}: {config.DB_ACCESS_CODE}\n",
-        encoding="utf-8",
-    )
+    (target_dir / CREW_PHOTO_NAME).write_bytes((BASE / "assets" / "team_photo.svg").read_bytes())
 
 
 install_team_image()
-install_db_codes_leak()
 
 
 def rows(query, args=()):
@@ -76,10 +62,6 @@ def rows(query, args=()):
         return [dict(r) for r in conn.execute(query, args).fetchall()]
     finally:
         conn.close()
-
-
-def same(a, b):
-    return hmac.compare_digest(a.encode(), b.encode())
 
 
 # ---------------------------------------------------------------- publieke API
@@ -92,13 +74,12 @@ def api_flights():
 
 @app.get("/api/destinations")
 def api_destinations():
-    # Let op: dit endpoint geeft alle kolommen terug, ook beacon_signal (verstopte vlag).
     return jsonify(rows("SELECT * FROM destinations ORDER BY id"))
 
 
 @app.get("/api/about")
 def api_about():
-    return jsonify(team_image=f"/static/team/{config.ADMIN_IMAGE_NAME}")
+    return jsonify(team_image=f"/static/team/{CREW_PHOTO_NAME}")
 
 
 MANIFEST_DIR = BASE / "bookings"
@@ -159,9 +140,24 @@ def api_manifest():
 
 @app.post("/api/crew-login")
 def api_crew_login():
+    """Dwaalspoor met een zwak standaardwachtwoord (kwetsbaarheid 6), maar - net
+    als /admin - ook met stringopbouw in de SQL-query, dus ook via SQL-injectie
+    te omzeilen."""
     data = request.get_json(silent=True) or {}
-    if (same(str(data.get("username", "")), config.CREW_USER)
-            and same(str(data.get("password", "")), config.CREW_PASSWORD)):
+    user = str(data.get("username", ""))
+    password = str(data.get("password", ""))
+    query = (
+        "SELECT * FROM crew_members WHERE username = '" + user + "'"
+        " AND password = '" + password + "'"
+    )
+    conn = db.connect()
+    try:
+        row = conn.execute(query).fetchone()
+    except Exception:
+        row = None
+    finally:
+        conn.close()
+    if row is not None:
         session["crew"] = True
         return jsonify(ok=True)
     return jsonify(error="Onjuiste gebruikersnaam of wachtwoord."), 401
@@ -188,18 +184,25 @@ def admin_required(view):
 @app.route("/admin", methods=["GET", "POST"])
 def admin_login():
     """Kwetsbaarheid 2: deze pagina is zonder enige restrictie (geen interne
-    netwerk-eis, geen rate limiting) publiek bereikbaar - de inloggegevens
-    zelf (kwetsbaarheid 1) staan in de bestandsnaam van de crewfoto op
-    "Over ons"."""
+    netwerk-eis, geen rate limiting) publiek bereikbaar. De inloggegevens zelf
+    (kwetsbaarheid 1) staan als HTML-comment op /ops-notes (zie robots.txt).
+    De query wordt met stringopbouw gebouwd, dus ook via SQL-injectie te
+    omzeilen zonder de echte inloggegevens te kennen."""
     error = None
     if request.method == "POST":
         user = request.form.get("username", "")
         password = request.form.get("password", "")
-        found = rows(
-            "SELECT * FROM administrators WHERE username = ? AND password = ?",
-            (user, password),
+        query = (
+            "SELECT * FROM administrators WHERE username = '" + user + "'"
+            " AND password = '" + password + "'"
         )
-        row = found[0] if found else None
+        conn = db.connect()
+        try:
+            row = conn.execute(query).fetchone()
+        except Exception:
+            row = None
+        finally:
+            conn.close()
         if row is not None:
             session["admin"] = True
             session["admin_user"] = row["username"]
@@ -218,9 +221,7 @@ def admin_panel():
 @admin_required
 def admin_database():
     """Kwetsbaarheid 3: de toegangscode wordt met stringopbouw in de SQL-query
-    geplakt, waardoor SQL-injectie de bedoelde code omzeilt. De bedoelde route
-    is de code uit het publiek staande backupbestand (kwetsbaarheid 5,
-    /static/exports/db_codes.txt)."""
+    geplakt, waardoor SQL-injectie de echte code omzeilt."""
     error = None
     if request.method == "POST":
         code = request.form.get("code", "")
@@ -316,10 +317,22 @@ def admin_logout():
 
 # ---------------------------------------------------------------- overig
 
+@app.get("/ops-notes")
+def ops_notes():
+    """Kwetsbaarheid 1: interne technische notities met de admin-inloggegevens
+    als HTML-comment, per ongeluk nooit verwijderd voor livegang (alleen
+    zichtbaar via "pagina-bron bekijken")."""
+    return render_template(
+        "ops_notes.html",
+        admin_user=config.ADMIN_USER,
+        admin_password=config.ADMIN_PASSWORD,
+    )
+
+
 @app.get("/robots.txt")
 def robots():
     text = ("User-agent: *\n"
-            "Disallow: /admin\n"
+            "Disallow: /ops-notes\n"
             "Disallow: /api/crew/\n")
     return Response(text, mimetype="text/plain")
 
